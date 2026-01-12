@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doppler-3 | 深空行动</title>
+    <!-- 1. 样式库 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. React 核心库 -->
+    <script crossorigin src="https://cdn.staticfile.net/react/18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://cdn.staticfile.net/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.staticfile.net/babel-standalone/7.22.17/babel.min.js"></script>
+    
+    <style>
+        /* 基础设置：深空神秘风格 */
+        body { 
+            background-color: #030712; /* Gray-950: 极深蓝黑 */
+            color: #e2e8f0; 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            scroll-behavior: smooth;
+            overflow-x: hidden;
+        }
+        
+        /* 滚动条 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #030712; }
+        ::-webkit-scrollbar-thumb { background: #312e81; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6366f1; } 
+
+        /* 动态星空 */
+        @keyframes drift {
+            0% { transform: translateY(0px); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translateY(-100vh); opacity: 0; }
+        }
+        .star-dust {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0;
+            animation: drift linear infinite;
+        }
+
+        /* 失重悬浮动画 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .floating { animation: float 6s ease-in-out infinite; }
+        .floating-delay { animation: float 7s ease-in-out infinite 1s; }
+
+        /* 极光渐变背景 */
+        .aurora-bg {
+            background: radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.15), transparent 70%),
+                        radial-gradient(circle at 80% 50%, rgba(168, 85, 247, 0.1), transparent 50%);
+        }
+
+        /* 磨砂玻璃卡片 (更通透) */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+        
+        /* 科技感按键 */
+        .key-cap {
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid #334155;
+            border-bottom: 3px solid #334155;
+            transition: all 0.1s;
+        }
+        .key-cap:active {
+            transform: translateY(2px);
+            border-bottom: 1px solid #334155;
+        }
+    </style>
+</head>
+<body class="selection:bg-indigo-500/30 selection:text-indigo-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- 1. 图标组件 (SVG) ---
+        // 独立定义，防止 Script error
+        const ArrowLeftIcon = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+        );
+        const PlanetIcon = () => (
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        );
+        const DownloadIcon = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        );
+        const ExternalLinkIcon = () => (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        );
+        const ShipIcon = () => (
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12h20"/><path d="M12 2v20"/><path d="m4.93 4.93 14.14 14.14"/><path d="m19.07 4.93-14.14 14.14"/></svg> 
+        ); 
+        const SearchIcon = () => (
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        );
+
+        // --- 2. 组件：星空背景 ---
+        const StarBackground = () => {
+            const starCount = 40;
+            return (
+                <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+                    {/* 极光层 */}
+                    <div className="aurora-bg absolute inset-0 opacity-60"></div>
+                    
+                    {/* 随机星尘 */}
+                    {Array.from({ length: starCount }).map((_, i) => (
+                        <div 
+                            key={i}
+                            className="star-dust"
+                            style={{
+                                left: `${Math.random() * 100}%`,
+                                top: `${Math.random() * 100}%`,
+                                width: `${Math.random() * 2 + 1}px`,
+                                height: `${Math.random() * 2 + 1}px`,
+                                animationDuration: `${Math.random() * 10 + 10}s`,
+                                animationDelay: `${Math.random() * 5}s`
+                            }}
+                        />
+                    ))}
+                </div>
+            );
+        };
+
+        // --- 3. 组件：按键 ---
+        const Key = ({ label, desc }) => (
+            <div className="flex flex-col items-center gap-3">
+                <div className="key-cap w-14 h-14 rounded-xl flex items-center justify-center text-indigo-300 font-mono text-lg font-bold select-none">
+                    {label}
+                </div>
+                <span className="text-[10px] text-slate-500 uppercase tracking-widest font-medium">{desc}</span>
+            </div>
+        );
+
+        // --- 4. 主页面 ---
+        const ProjectPage = () => {
+            return (
+                <div className="min-h-screen relative flex flex-col items-center">
+                    
+                    <StarBackground />
+
+                    {/* 顶部导航 */}
+                    <nav className="fixed top-0 w-full z-50 bg-[#030712]/80 backdrop-blur-md border-b border-white/5">
+                        <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
+                            <a href="index.html" className="flex items-center gap-3 text-slate-400 hover:text-white transition-colors group text-sm">
+                                <span className="p-1 rounded-full bg-white/5 group-hover:bg-white/10 transition-colors">
+                                    <ArrowLeftIcon />
+                                </span>
+                                <span className="font-light tracking-wide">返回首页</span>
+                            </a>
+                            <div className="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase opacity-80">
+                                Project: Doppler-3
+                            </div>
+                        </div>
+                    </nav>
+
+                    <main className="flex-grow w-full max-w-3xl px-6 pt-32 pb-24 space-y-28 relative z-10">
+                        
+                        {/* 1. 标题 (Hero) */}
+                        <section className="text-center floating">
+                            <div className="inline-flex items-center gap-2 px-4 py-1.5 mb-8 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-300 tracking-wider">
+                                <PlanetIcon />
+                                <span>动作冒险 · 俯视角射击</span>
+                            </div>
+                            <h1 className="text-5xl md:text-7xl font-bold text-white mb-6 tracking-tight drop-shadow-2xl">
+                                多普勒-3
+                            </h1>
+                            <p className="text-lg text-slate-400 leading-relaxed max-w-lg mx-auto font-light">
+                                迷失在物理法则扭曲的异星深空。<br/>
+                                探索、解密、在<span className="text-indigo-400 font-medium">险象环生的星球</span>中寻找生机。
+                            </p>
+                        </section>
+
+                        {/* 2. 背景故事 (Story) */}
+                        <section className="glass-card rounded-2xl p-8 md:p-12 floating-delay">
+                            <div className="flex items-start gap-6">
+                                <div className="hidden md:flex p-4 bg-white/5 rounded-full text-indigo-400">
+                                    <ShipIcon />
+                                </div>
+                                <div className="space-y-4">
+                                    <h2 className="text-xl font-bold text-white flex items-center gap-3">
+                                        <span className="md:hidden text-indigo-400"><ShipIcon /></span>
+                                        事故报告 #042
+                                    </h2>
+                                    <div className="w-12 h-1 bg-indigo-600 rounded-full opacity-50"></div>
+                                    <p className="text-slate-300 leading-7 text-sm font-light">
+                                        飞船在穿越未知的 <strong className="text-white">Doppler-3</strong> 星云时遭遇重力异常坠毁。作为唯一的幸存者，你发现这颗星球的环境会吞噬静止的物体。
+                                    </p>
+                                    <p className="text-slate-300 leading-7 text-sm font-light">
+                                        为了启动求救信标，你需要深入古代遗迹寻找能量核心。
+                                        <br/>
+                                        <span className="text-indigo-300 italic mt-2 block">"只有不断前行，才能留住时间。"</span>
+                                    </p>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* 3. 核心机制 & 操作 (Mechanics) */}
+                        <section>
+                            <div className="text-center mb-12">
+                                <h2 className="text-sm font-bold text-slate-500 uppercase tracking-[0.3em] mb-3">Survival Guide</h2>
+                                <div className="text-2xl text-white font-light">探索与生存</div>
+                            </div>
+                            
+                            <div className="grid md:grid-cols-2 gap-8 mb-12">
+                                <div className="glass-card p-6 rounded-xl text-center">
+                                    <div className="text-indigo-400 mb-4 flex justify-center"><SearchIcon /></div>
+                                    <h3 className="text-white font-medium mb-2">探索解密</h3>
+                                    <p className="text-xs text-slate-400 leading-6">
+                                        寻找散落在遗迹中的能量晶体。
+                                    </p>
+                                </div>
+                                <div className="glass-card p-6 rounded-xl text-center">
+                                    <div className="text-indigo-400 mb-4 flex justify-center"><PlanetIcon /></div>
+                                    <h3 className="text-white font-medium mb-2">动能战斗</h3>
+                                    <p className="text-xs text-slate-400 leading-6">
+                                        遭遇敌对生物时，静止射击无法造成伤害。你必须在移动中射击，利用速度加成来击穿敌人的护盾。
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* 键盘布局 */}
+                            <div className="flex flex-wrap justify-center gap-12 md:gap-16 pt-8 border-t border-white/5">
+                                <div className="flex flex-col items-center gap-2">
+                                    <Key label="W" desc="" />
+                                    <div className="flex gap-2">
+                                        <Key label="A" desc="移动探索" />
+                                        <Key label="S" desc="" />
+                                        <Key label="D" desc="" />
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-4 pt-16">
+                                    <Key label="SHIFT" desc="动能冲刺" />
+                                </div>
+                                <div className="flex flex-col items-center gap-3 pt-16">
+                                    <div className="w-14 h-14 rounded-xl flex items-center justify-center bg-gradient-to-br from-indigo-900 to-slate-900 border border-indigo-500/30 text-indigo-300 font-bold text-xs shadow-lg">
+                                        MOUSE
+                                    </div>
+                                    <span className="text-[10px] text-slate-500 uppercase tracking-widest font-medium">交互/射击</span>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* 4. 下载 (Download) */}
+                        <section className="text-center pt-8">
+                            <div className="glass-card p-10 rounded-2xl inline-block w-full max-w-md hover:border-indigo-500/40 transition-colors duration-500 group">
+                                <h3 className="text-xl font-bold text-white mb-2">开始你的旅程</h3>
+                                <p className="text-slate-400 text-xs mb-8">
+                                    PC Windows 版本 · 独立开发 Demo
+                                </p>
+                                
+                                <a 
+                                    href="https://pan.baidu.com/s/1n5kheq0-hdKrm7fkwhcQaA?pwd=nyps" 
+                                    target="_blank"
+                                    className="block w-full py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-xl transition-all shadow-lg hover:shadow-indigo-500/25 active:scale-[0.98] flex items-center justify-center gap-3"
+                                >
+                                    <DownloadIcon />
+                                    <span>下载游戏</span>
+                                    <ExternalLinkIcon />
+                                </a>
+                                
+                                <div className="mt-6 text-[10px] text-slate-600 uppercase tracking-wider group-hover:text-indigo-400/50 transition-colors">
+                                    Hosted on 百度网盘
+                                </div>
+                            </div>
+                        </section>
+
+                    </main>
+
+                    {/* 底部 */}
+                    <footer className="w-full border-t border-white/5 bg-[#020617] py-12 text-center text-xs text-slate-600">
+                        <p className="mb-2">© 2025 Doppler-3. Independent Project.</p>
+                        <p className="opacity-50">Designed by Suheng Tan</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ProjectPage />);
+    </script>
+</body>
+</html>
