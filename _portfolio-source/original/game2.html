@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expedition No.3 | 星际探索计划</title>
+    <!-- 1. 样式库 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. React 核心库 -->
+    <script crossorigin src="https://cdn.staticfile.net/react/18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://cdn.staticfile.net/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.staticfile.net/babel-standalone/7.22.17/babel.min.js"></script>
+    
+    <style>
+        /* 基础设置：深色科幻风格 */
+        body { 
+            background-color: #020617; /* Slate-950 */
+            color: #e2e8f0; 
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif; 
+        }
+        
+        /* 滚动条 */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        /* 玻璃拟态 */
+        .glass-panel { 
+            background: rgba(15, 23, 42, 0.6); 
+            backdrop-filter: blur(12px); 
+            border: 1px solid rgba(56, 189, 248, 0.1); 
+        }
+
+        /* 科幻网格背景 */
+        .grid-bg {
+            background-image: linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* 简单的淡入动画 */
+        .fade-in { animation: fadeIn 1s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* 按键样式 */
+        .key-cap {
+            box-shadow: 0 4px 0 #334155;
+            transition: all 0.1s;
+        }
+        .key-cap:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #334155;
+        }
+    </style>
+</head>
+<body class="selection:bg-cyan-500/30 selection:text-cyan-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- 图标组件 ---
+        const Icon = ({ d, className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{d}</svg>
+        );
+
+        const Icons = {
+            ArrowLeft: <path d="M19 12H5M12 19l-7-7 7-7"/>,
+            Planet: <g><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></g>,
+            Radar: <g><path d="M21 12c0 5-4 9-9 9s-9-4-9-9 4-9 9-9c2.5 0 4.8.8 6.7 2.3"/><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M12 12v.01"/></g>,
+            Shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>,
+            Sword: <g><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/></g>,
+            Download: <g><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></g>,
+            ExternalLink: <g><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></g>,
+            Gamepad: <line x1="6" x2="10" y1="12" y2="12" />,
+            Target: <circle cx="12" cy="12" r="10" />
+        };
+
+        // --- 组件：按键展示 ---
+        const Key = ({ label, desc }) => (
+            <div className="flex flex-col items-center gap-2">
+                <div className="key-cap w-12 h-12 bg-slate-800 border border-slate-600 rounded-lg flex items-center justify-center text-cyan-400 font-bold font-mono text-sm select-none cursor-default hover:bg-slate-700 hover:border-cyan-500/50 transition-colors">
+                    {label}
+                </div>
+                <span className="text-xs text-slate-500 uppercase tracking-wider">{desc}</span>
+            </div>
+        );
+
+        // --- 主页面 ---
+        const ProjectPage = () => {
+            const [scrollProgress, setScrollProgress] = useState(0);
+
+            useEffect(() => {
+                const handleScroll = () => {
+                    const total = document.documentElement.scrollTop;
+                    const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+                    setScrollProgress(total / height);
+                }
+                window.addEventListener('scroll', handleScroll);
+                return () => window.removeEventListener('scroll', handleScroll);
+            }, []);
+
+            return (
+                <div className="min-h-screen relative overflow-x-hidden bg-[#020617] flex flex-col">
+                    
+                    {/* 背景装饰 */}
+                    <div className="fixed inset-0 pointer-events-none z-0 grid-bg opacity-30"></div>
+                    <div className="fixed top-0 right-0 w-[600px] h-[600px] bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+                    {/* 导航栏 */}
+                    <nav className="fixed top-0 w-full z-40 bg-[#020617]/90 backdrop-blur-md border-b border-slate-800">
+                        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+                            <a href="index.html" className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors group">
+                                <Icon d={Icons.ArrowLeft} className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
+                                <span className="font-medium tracking-wide uppercase">返回首页</span>
+                            </a>
+                            <div className="text-lg font-bold tracking-tighter text-white">
+                                Expedition No.3<span className="text-cyan-500">.</span>
+                            </div>
+                        </div>
+                        {/* 进度条 */}
+                        <div className="absolute bottom-0 left-0 h-[2px] bg-gradient-to-r from-cyan-600 to-blue-500 transition-all duration-100" style={{ width: `${scrollProgress * 100}%` }}></div>
+                    </nav>
+
+                    {/* 1. 封面 Header */}
+                    <header className="relative h-screen flex flex-col justify-center items-center px-6 text-center pt-20">
+                        <div className="absolute inset-0 z-0">
+                            {/* 占位背景图：科幻星球表面 */}
+                            <img src="images/game2/探索2.jpg" className="w-full h-full object-cover opacity-30" alt="Alien Planet" />
+                        </div>
+                        <div className="relative z-10 max-w-5xl fade-in">
+                            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-xs font-mono mb-8 tracking-widest text-cyan-300 uppercase">
+                                UTS Game Design Studio · 2022
+                            </div>
+                            <h1 className="text-5xl md:text-8xl font-black mb-6 tracking-tight text-white leading-tight">
+                                Expedition No.3
+                            </h1>
+                            <p className="text-xl md:text-2xl text-slate-400 max-w-3xl mx-auto leading-relaxed font-light">
+                                星际时代的异星拓荒。<br/>
+                                <span className="text-xl md:text-2xl text-zinc-400 max-w-3xl mx-auto leading-relaxed font-light">在未知的星球表面，探测资源、建立防线、并在时限内撤离。</span>
+                            </p>
+                            
+                           <div className="mt-12 flex justify-center gap-4">
+                                <a href="#download-section" className="px-8 py-3 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-full transition-all flex items-center gap-2 shadow-lg shadow-cyan-900/20 hover:scale-105">
+                                    <Icon d={Icons.Download} className="w-5 h-5"/>
+                                    下载试玩 (Windows)
+                                </a>
+                            </div>
+                        </div>
+                        <div className="absolute bottom-10 animate-bounce text-slate-600 font-mono text-xs">
+                            SCROLL TO EXPLORE
+                        </div>
+                    </header>
+
+                    <main className="space-y-32 pb-20 flex-grow">
+                        
+                        {/* 2. 背景故事 */}
+                        <section className="max-w-4xl mx-auto px-6 pt-20 text-center">
+                            <div className="mb-12">
+                                <h2 className="text-3xl font-bold text-white mb-6">任务背景</h2>
+                                <div className="w-20 h-1 bg-cyan-600 mx-auto rounded-full"></div>
+                            </div>
+                            <p className="text-lg text-slate-300 leading-relaxed">
+                                在不久的将来，人类打破了国家壁垒，组成了统一的星际文明。为了解决资源枯竭问题，"行星探索计划" (Planetary Exploration Project) 应运而生。
+                                <br/><br/>
+                                作为第 3 远征队的一员，你被派遣至代号为 <strong className="text-cyan-400">Kepler-452b</strong> 的异星地表。你的任务只有一个：<br/>
+                                保护采集机器，不惜一切代价带回稀有样本。
+                            </p>
+                        </section>
+
+                        {/* 3. 核心机制 Loop */}
+                        <section className="max-w-6xl mx-auto px-6">
+                            <div className="grid md:grid-cols-3 gap-8">
+                                {/* 机制 1 */}
+                                <div className="glass-panel p-8 rounded-2xl relative overflow-hidden group hover:border-cyan-500/30 transition-colors">
+                                    <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                                        <Icon d={Icons.Radar} className="w-24 h-24 text-cyan-500"/>
+                                    </div>
+                                    <div className="relative z-10">
+                                        <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                                            <span className="text-cyan-500">01.</span> 探测 (Detect)
+                                        </h3>
+                                        <p className="text-slate-400 text-sm leading-relaxed">
+                                            使用探测器扫描周围环境。探测器不仅能定位隐藏在地下的稀有矿脉，还能提前预警即将到来的异星生物潮。
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {/* 机制 2 */}
+                                <div className="glass-panel p-8 rounded-2xl relative overflow-hidden group hover:border-cyan-500/30 transition-colors">
+                                    <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                                        <Icon d={Icons.Shield} className="w-24 h-24 text-blue-500"/>
+                                    </div>
+                                    <div className="relative z-10">
+                                        <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                                            <span className="text-blue-500">02.</span> 防守 (Defend)
+                                        </h3>
+                                        <p className="text-slate-400 text-sm leading-relaxed">
+                                            部署自动采集机后，噪音会吸引大量敌人。你必须手持武器，在采集完成前保护机器不被摧毁。这是一场阵地防御战。
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {/* 机制 3 */}
+                                <div className="glass-panel p-8 rounded-2xl relative overflow-hidden group hover:border-cyan-500/30 transition-colors">
+                                    <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                                        <Icon d={Icons.ArrowLeft} className="w-24 h-24 text-purple-500"/>
+                                    </div>
+                                    <div className="relative z-10">
+                                        <h3 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                                            <span className="text-purple-500">03.</span> 撤离 (Escape)
+                                        </h3>
+                                        <p className="text-slate-400 text-sm leading-relaxed">
+                                            每个关卡都有严格的时间限制。贪恋战斗会导致任务失败。一旦采集完毕，必须在倒计时结束前撤回飞船。
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* 4. 游戏操作指南 (Controls) */}
+                        <section className="max-w-4xl mx-auto px-6 bg-slate-900/50 border border-slate-800 rounded-3xl p-10">
+                            <div className="text-center mb-10">
+                                <h2 className="text-2xl font-bold text-white mb-2">操作指南</h2>
+                                <p className="text-slate-500 text-sm">Sprint 5 最新键位配置</p>
+                            </div>
+                            
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-y-10 gap-x-4">
+                                <div className="col-span-2 flex justify-center gap-2">
+                                    <Key label="W" desc="前" />
+                                    <div className="flex gap-2">
+                                        <Key label="A" desc="左" />
+                                        <Key label="S" desc="后" />
+                                        <Key label="D" desc="右" />
+                                    </div>
+                                </div>
+                                <Key label="Space" desc="跳跃" />
+                                <Key label="Ctrl" desc="蹲伏" />
+                                
+                                <Key label="LMB" desc="攻击" />
+                                <Key label="RMB" desc="瞄准" />
+                                <Key label="Shift" desc="冲刺/闪避" />
+                                <Key label="Tab" desc="使用探测器" />
+                            </div>
+                        </section>
+
+                        {/* 5. 实机演示 (视频 + 截图) */}
+                        <section className="max-w-6xl mx-auto px-6">
+                            <div className="flex items-center gap-4 mb-8">
+                                <h2 className="text-2xl font-bold text-white">实机演示</h2>
+                                <div className="h-px flex-1 bg-slate-800"></div>
+                            </div>
+                            
+                            {/* 新增：YouTube 视频演示栏 */}
+                            <div className="mb-12 rounded-xl overflow-hidden shadow-2xl border border-slate-800 bg-black">
+                                <div className="aspect-video w-full flex items-center justify-center bg-slate-900">
+                                    {/* 这里嵌入 YouTube iframe */}
+                                    <iframe 
+                                        width="100%" 
+                                        height="100%" 
+                                        src="https://www.youtube.com/embed/8Bp5X9YrtY4" 
+                                        title="Expedition No.3 Gameplay Trailer" 
+                                        frameBorder="0" 
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                                        allowFullScreen
+                                        className="w-full h-full"
+                                    ></iframe>
+                                    {/* 提示：如果无法访问YouTube，请显示备用图 */}
+                                </div>
+                                <div className="p-4 bg-slate-900/80 border-t border-slate-800 flex items-center gap-3">
+                                    <Icon d={Icons.Video} className="w-5 h-5 text-red-500" />
+                                    <span className="text-sm text-slate-300">Sprint 5 Gameplay Trailer</span>
+                                </div>
+                            </div>
+
+                            <div className="grid md:grid-cols-2 gap-6">
+                                {/* 图片占位符：您可以稍后替换 src */}
+                                <div className="group relative rounded-xl overflow-hidden aspect-video bg-slate-900 border border-slate-800">
+                                    <img 
+                                        src="images/game2/探索1.jpg" 
+                                        alt="Exploration" 
+                                        className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-all duration-500"
+                                    />
+                                    <div className="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-black/80 to-transparent">
+                                        <p className="text-white text-sm font-bold">异星地表探索</p>
+                                    </div>
+                                </div>
+                                
+                                <div className="group relative rounded-xl overflow-hidden aspect-video bg-slate-900 border border-slate-800">
+                                    <img 
+                                        src="images/game2/战斗1.jpg" 
+                                        alt="Combat" 
+                                        className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-all duration-500"
+                                    />
+                                    <div className="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-black/80 to-transparent">
+                                        <p className="text-white text-sm font-bold">防守采集点</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* 6. 下载区域 */}
+                        <section id="download-section" className="max-w-4xl mx-auto px-6 mt-20 mb-20 scroll-mt-32">
+                            <div className="glass-panel p-8 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-6 border-cyan-500/20">
+                                <div>
+                                    <h3 className="text-xl font-bold text-white mb-2">准备好加入远征了吗？</h3>
+                                    <p className="text-slate-400 text-m">当前版本: Sprint 5_Final_Build (PC Windows)</p>
+                                    <p className="text-slate-400 text-m">提取码：ckdg</p>
+                                    <p className="text-slate-500 text-xs mt-1">需预留 3GB 硬盘空间</p>
+                                </div>
+                                <a 
+                                    href="https://pan.baidu.com/s/1jWQKu1ammLjGtWmUW_cmhA" 
+                                    target="_blank"
+                                    className="flex items-center gap-3 px-8 py-4 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl transition-all font-bold shadow-lg shadow-cyan-900/30 hover:-translate-y-1"
+                                >
+                                    <span>前往 百度网盘 下载</span>
+                                    <Icon d={Icons.ExternalLink} className="w-5 h-5" />
+                                </a>
+                            </div>
+                        </section>
+
+                    </main>
+
+                    {/* 底部 Footer (修复 Bug: 增加 margin-top 确保不覆盖内容) */}
+                    <footer className="border-t border-slate-800 bg-[#020617] py-24 text-center mt-auto">
+                        <div className="flex justify-center gap-6 mb-8">
+                            <a href="index.html" className="px-8 py-3 bg-slate-800 text-white rounded-full hover:bg-slate-700 transition-colors font-medium">
+                                返回首页
+                            </a>
+                        </div>
+                        <p className="text-slate-600 mt-8 text-sm">© 2022 Expedition No.3 Team. Designed for UTS Game Design Studio.</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ProjectPage />);
+    </script>
+</body>
+</html>
